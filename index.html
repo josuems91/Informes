@@ -10,7 +10,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Distrito 2">
-  <link rel="apple-touch-icon" href="https://lh3.googleusercontent.com/d/1OL4fcqW6-tv4hJ5PSO7fMdtME0pOF1nU">
+  <link rel="apple-touch-icon" href="./icon-192.png">
   <script>
     // Avisa a la página que contiene la app (si está dentro de otra) que ya cargó bien.
     // Así esa página sabe cuándo mostrar ayuda si el enlace no abre.
@@ -259,6 +259,62 @@
         : login();
       p.catch(d2Falla);
     }
+
+    // ----- Botón para instalar la app en el celular -----
+    (function() {
+      var evento = null;
+      var caja = null;
+      var ua = navigator.userAgent || '';
+      var esIOS = /iPhone|iPad|iPod/i.test(ua);
+      var dentroDeApp = /FBAN|FBAV|Instagram|WhatsApp|Line\/|; wv\)/i.test(ua);
+
+      function yaInstalada() {
+        try { return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true; } catch (e) { return false; }
+      }
+      function recientementeCerrado() {
+        try { var t = parseInt(localStorage.getItem('d2_instalar_cerrado') || '0', 10); return t && (Date.now() - t) < 3 * 86400000; } catch (e) { return false; }
+      }
+      function cerrar() {
+        try { localStorage.setItem('d2_instalar_cerrado', String(Date.now())); } catch (e) {}
+        if (caja && caja.parentNode) caja.parentNode.removeChild(caja);
+        caja = null;
+      }
+      function mostrar(html, conBoton) {
+        if (caja || yaInstalada() || recientementeCerrado()) return;
+        caja = document.createElement('div');
+        caja.style.cssText = 'position:fixed;left:10px;right:10px;bottom:10px;z-index:99998;background:#0f2b7a;color:#fff;border-radius:16px;padding:12px 14px;font:13px/1.4 sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.35);display:flex;gap:10px;align-items:center';
+        caja.innerHTML = '<div style="flex:1">' + html + '</div>' +
+          (conBoton ? '<button id="d2-btn-instalar" style="background:#fff;color:#0f2b7a;border:0;border-radius:10px;padding:9px 14px;font-weight:700">Instalar</button>' : '') +
+          '<button id="d2-btn-cerrar" aria-label="Cerrar" style="background:transparent;color:#fff;border:0;font-size:20px;padding:0 4px">&times;</button>';
+        document.documentElement.appendChild(caja);
+        document.getElementById('d2-btn-cerrar').onclick = cerrar;
+        var bi = document.getElementById('d2-btn-instalar');
+        if (bi) bi.onclick = function() {
+          if (!evento) return;
+          evento.prompt();
+          evento.userChoice.then(function() { evento = null; if (caja && caja.parentNode) caja.parentNode.removeChild(caja); caja = null; });
+        };
+      }
+
+      window.addEventListener('beforeinstallprompt', function(e) {
+        e.preventDefault();
+        evento = e;
+        mostrar('<b>Instala la app Distrito 2</b><br>Tendrás un icono en tu pantalla de inicio.', true);
+      });
+      window.addEventListener('appinstalled', function() { if (caja && caja.parentNode) caja.parentNode.removeChild(caja); caja = null; });
+
+      // Si el navegador no ofrece instalar solo, se explica cómo hacerlo a mano
+      setTimeout(function() {
+        if (evento || yaInstalada()) return;
+        if (esIOS) {
+          mostrar('<b>Para instalar:</b> toca el botón <b>Compartir</b> (el cuadro con flecha) y luego <b>«Agregar a inicio»</b>. Debe estar abierta en Safari.', false);
+        } else if (dentroDeApp) {
+          mostrar('<b>Para instalar:</b> abre este enlace en <b>Chrome</b> (menú ⋮ → «Abrir en el navegador») y ahí toca <b>«Instalar aplicación»</b>.', false);
+        } else {
+          mostrar('<b>Para instalar:</b> toca el menú <b>⋮</b> de Chrome y elige <b>«Instalar aplicación»</b> o <b>«Agregar a pantalla de inicio»</b>.', false);
+        }
+      }, 6000);
+    })();
 
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function() { try { navigator.serviceWorker.register('./sw.js'); } catch (e) {} });
